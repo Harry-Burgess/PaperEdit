@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Edit</title>
+<style>
+/* Dark first, with a light variant through the same names. */
+:root {
+  --bg:#111214; --panel:#18191c; --raised:#1f2024; --lane:#0b0c0d; --line:#27292e; --line-2:#34363c;
+  --fg:#e4e4e7; --fg-2:#a1a3aa; --muted:#6c6f77;
+  --accent:#ff8a2a; --accent-dim:rgba(255,138,42,.14); --on-accent:#1b0f04;
+  --btn:#26282d; --btn-hover:#2f3137;
+  --wave:#8a909b; --speech:#2e3036;
+  --yes:#46a758; --no:#e5484d; --chat:#e93d82; --story:#d6a531; --tagged:#4d9cf0; --split:#a580ff; --fill:#666a73;
+  --ins:#9a7cf2; --ins-bg:rgba(154,124,242,.08);
+  --sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  --r:4px; color-scheme:dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg:#e9ebee; --panel:#f5f6f8; --raised:#ffffff; --lane:#e1e4e8; --line:#d6d9de; --line-2:#c5c9cf;
+  --fg:#18191c; --fg-2:#4b4e55; --muted:#7b7f87;
+  --accent:#d96400; --accent-dim:rgba(217,100,0,.12); --on-accent:#fff;
+  --btn:#eef0f3; --btn-hover:#e3e6ea; --wave:#6d737e; --speech:#cdd1d7;
+  --yes:#2f8a41; --no:#cf2c32; --chat:#cc2a6b; --story:#a87b00; --tagged:#2a73c7; --split:#7c4fe0; --fill:#8a8e96;
+  --ins:#6a46d8; --ins-bg:rgba(106,70,216,.06); color-scheme:light; } }
+:root[data-theme="light"] {
+  --bg:#e9ebee; --panel:#f5f6f8; --raised:#ffffff; --lane:#e1e4e8; --line:#d6d9de; --line-2:#c5c9cf;
+  --fg:#18191c; --fg-2:#4b4e55; --muted:#7b7f87;
+  --accent:#d96400; --accent-dim:rgba(217,100,0,.12); --on-accent:#fff;
+  --btn:#eef0f3; --btn-hover:#e3e6ea; --wave:#6d737e; --speech:#cdd1d7;
+  --yes:#2f8a41; --no:#cf2c32; --chat:#cc2a6b; --story:#a87b00; --tagged:#2a73c7; --split:#7c4fe0; --fill:#8a8e96;
+  --ins:#6a46d8; --ins-bg:rgba(106,70,216,.06); color-scheme:light; }
+
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--fg); font:13px/1.45 var(--sans); margin:0; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+::selection { background:var(--accent-dim); }
+:focus-visible { outline:1px solid var(--accent); outline-offset:1px; }
+::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-track { background:var(--bg); }
+::-webkit-scrollbar-thumb { background:var(--line-2); border:2px solid var(--bg); border-radius:6px; }
+
+/* controls */
+button { font:500 12px/1 var(--sans); height:24px; padding:0 9px; border:1px solid var(--line-2); background:var(--btn); color:var(--fg);
+  border-radius:var(--r); cursor:pointer; white-space:nowrap; }
+button:hover { background:var(--btn-hover); border-color:var(--muted); }
+button:active { transform:translateY(1px); }
+button.ic { width:28px; padding:0; font-size:11px; }
+input, select, textarea { font:12px var(--sans); height:24px; border:1px solid var(--line-2); background:var(--lane); color:var(--fg); border-radius:var(--r); padding:0 7px; }
+input::placeholder { color:var(--muted); }
+input[type="number"] { font-family:var(--mono); }
+select { padding:0 4px; }
+kbd { font:10.5px var(--mono); border:1px solid var(--line-2); border-bottom-width:2px; border-radius:3px; padding:0 4px; background:var(--btn); color:var(--fg); }
+
+/* toggles: a small square indicator + label, like a channel switch */
+.flag { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 8px; border:1px solid var(--line-2); border-radius:var(--r);
+  background:var(--btn); color:var(--fg-2); font:500 12px/1 var(--sans); cursor:pointer; user-select:none; }
+.flag:hover { background:var(--btn-hover); }
+.flag input { appearance:none; -webkit-appearance:none; width:8px; height:8px; margin:0; padding:0; border:1px solid var(--muted); border-radius:1px; background:transparent; }
+.flag input:checked { background:var(--accent); border-color:var(--accent); box-shadow:0 0 6px var(--accent); }
+.flag.on { color:var(--fg); border-color:var(--accent); }
+
+/* top bar */
+header { position:sticky; top:0; z-index:5; height:44px; display:flex; align-items:center; gap:14px; padding:0 14px;
+  background:var(--panel); border-bottom:1px solid var(--line); }
+.brand { display:flex; align-items:center; gap:8px; font:700 11px/1 var(--sans); letter-spacing:.12em; color:var(--fg-2); text-transform:uppercase; text-decoration:none;
+  padding-right:14px; border-right:1px solid var(--line); height:100%; }
+.brand .mark { width:10px; height:10px; background:var(--accent); border-radius:1px; }
+h1 { flex:1 1 auto; min-width:0; font:600 13px/1.3 var(--sans); margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#total { display:flex; height:28px; border:1px solid var(--line); border-radius:var(--r); background:var(--lane); overflow:hidden; }
+.ro { display:flex; flex-direction:column; justify-content:center; padding:0 10px; }
+.ro + .ro { border-left:1px solid var(--line); }
+.ro i { font:600 8.5px/1 var(--sans); font-style:normal; letter-spacing:.1em; color:var(--muted); text-transform:uppercase; }
+.ro b { font:500 12px/1.2 var(--mono); color:var(--accent); font-variant-numeric:tabular-nums; }
+#saved { display:flex; align-items:center; gap:6px; font:11px var(--mono); color:var(--muted); }
+#saved.err { color:var(--no); font-weight:600; }
+
+/* workspace */
+.wrap { display:grid; grid-template-columns:minmax(0, 1fr) 504px; gap:12px; padding:12px; }
+@media (max-width:1000px) { .wrap { grid-template-columns:1fr; } aside { order:-1; } }
+main { min-width:0; }
+aside { position:sticky; top:56px; align-self:start; display:flex; flex-direction:column; gap:12px; max-height:calc(100vh - 68px); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
+.vwrap { position:relative; background:#000; }
+video { width:100%; aspect-ratio:16/9; background:#000; display:block; }
+#now { font:11px/1.4 var(--mono); color:var(--fg-2); padding:7px 10px; min-height:30px; border-top:1px solid var(--line); background:var(--lane);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* recording sections */
+.day { display:flex; align-items:baseline; gap:8px; margin:18px 0 6px; padding:0 2px 5px; border-bottom:1px solid var(--line);
+  font:700 11px/1 var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--fg-2); }
+.day:first-child { margin-top:4px; }
+.dstat { font:400 11px var(--mono); letter-spacing:0; text-transform:none; color:var(--muted); }
+
+/* clips: each kind has a clip colour, shown as the left bar and the kind label */
+.clip { --kc:var(--fill); position:relative; background:var(--raised); border:1px solid var(--line); border-radius:var(--r); margin:4px 0; padding:7px 10px 6px 13px; }
+.clip::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--kc); border-radius:var(--r) 0 0 var(--r); }
+.clip.k-pick { --kc:var(--yes); } .clip.k-talk { --kc:var(--tagged); } .clip.k-quiet { --kc:var(--fill); }
+.clip:hover { border-color:var(--line-2); }
+.clip.current { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 0 18px var(--accent-dim); }
+.clip.dropped { opacity:.42; } .clip.dropped .ttl { text-decoration:line-through; }
+.clip.dropped .tl, .clip.dropped .tltimes, .clip.dropped .bar .toggles { display:none; }
+.clip.over-top { box-shadow:0 -2px 0 var(--accent); } .clip.over-bottom { box-shadow:0 2px 0 var(--accent); }
+.head { display:flex; align-items:center; gap:8px; min-height:22px; }
+.grip { cursor:grab; color:var(--muted); user-select:none; font-size:11px; letter-spacing:-2px; padding-right:2px; }
+.grip:hover { color:var(--fg); }
+.lab { font:600 12px/18px var(--mono); padding:0 6px; border-radius:3px; background:var(--lane); border:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.k { font:700 9.5px/1 var(--sans); letter-spacing:.1em; color:var(--kc); }
+.ttl { flex:1 1 auto; min-width:0; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.len { font:500 12px var(--mono); color:var(--fg-2); font-variant-numeric:tabular-nums; }
+.edited { font:600 9.5px/1 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.tag { font:700 9.5px/16px var(--sans); letter-spacing:.06em; border-radius:3px; padding:0 5px; background:var(--ins-bg); color:var(--ins); border:1px solid color-mix(in srgb, var(--ins) 35%, transparent); white-space:nowrap; }
+.tag.meme { color:var(--chat); background:color-mix(in srgb, var(--chat) 10%, transparent); border-color:color-mix(in srgb, var(--chat) 35%, transparent); }
+.bar { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.grp { display:inline-flex; gap:3px; }
+.grp + .grp { padding-left:6px; border-left:1px solid var(--line); }
+button.play.on { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+
+/* trim bar: an audio lane */
+.tl { position:relative; height:60px; margin-top:7px; border:1px solid var(--line); border-radius:3px; background:var(--lane); cursor:crosshair; touch-action:none; overflow:hidden; }
+.tl canvas { width:100%; height:100%; display:block; }
+.tl.edge { cursor:ew-resize; } .tl.incut { cursor:pointer; }
+.tltimes { display:flex; justify-content:space-between; margin-top:3px; font:10.5px var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; }
+.tlzoom { color:var(--accent); }
+
+/* what's said, with the cut words struck out */
+.said { margin-top:5px; color:var(--fg-2); font-size:12.5px; max-height:76px; overflow:auto; } .said s { color:var(--no); opacity:.6; }
+.nowords .said, .clip.dropped .said:empty { display:none; }
+
+/* per-clip extras */
+.note, .brolllabel, .volabel { width:100%; margin-top:6px; }
+.brolllabel, .volabel { border-color:color-mix(in srgb, var(--ins) 45%, var(--line-2)); }
+
+/* inserts: slots between clips */
+.ins { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:4px 0 4px 22px; padding:5px 8px; font-size:12px;
+  border:1px dashed color-mix(in srgb, var(--ins) 60%, transparent); background:var(--ins-bg); border-radius:var(--r); }
+.ins b { font:700 9.5px/1 var(--sans); letter-spacing:.1em; color:var(--ins); margin-right:2px; }
+.ins .il { flex:1 1 200px; } .ins .mat { font:11px var(--mono); color:var(--fg-2); } .ins .is { width:56px; }
+.ins button, .mm button { height:22px; padding:0 7px; font-size:11px; }
+.ins input, .ins select, .mm input, .mm select { height:22px; font-size:11px; }
+.addstart { margin:6px 0; }
+.addstart button { border-style:dashed; color:var(--fg-2); background:transparent; }
+
+/* memes: overlays on a clip */
+.mm { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:6px; padding:4px 7px; font-size:11px;
+  border:1px dashed color-mix(in srgb, var(--chat) 60%, transparent); background:color-mix(in srgb, var(--chat) 6%, transparent); border-radius:var(--r); }
+.mm b { font:700 9.5px/1 var(--sans); letter-spacing:.1em; color:var(--chat); } .mm.unset { border-style:solid; }
+.mm .mat { font:11px var(--mono); min-width:70px; color:var(--fg-2); } .mm.unset .mat { color:var(--chat); font-weight:700; }
+.mm .mt { flex:1 1 200px; } .mm .ms { width:56px; }
+
+/* coverage tracker: each stretch in events.json as a strip, showing which parts the kept clips cover */
+.mt[hidden] { display:none; }
+.mt { display:flex; flex-direction:column; min-height:0; }
+.mthead { display:flex; justify-content:space-between; align-items:center; height:26px; padding:0 10px; flex:none; border-bottom:1px solid var(--line);
+  font:700 10px/1 var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.mthead span:last-child { font:500 10.5px var(--mono); letter-spacing:0; text-transform:none; }
+#stretches { overflow:auto; min-height:0; }
+.stretch { padding:8px 10px 9px; }
+.stretch + .stretch { border-top:1px solid var(--line); }
+.mh { display:flex; align-items:baseline; gap:8px; font-size:12px; }
+.mh b { font:600 12px var(--mono); }
+.mh .opp { flex:1 1 auto; min-width:0; color:var(--fg-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mh .res { color:var(--fg-2); }
+.mh .cov { font:11px var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; }
+.mbar { position:relative; height:22px; margin-top:6px; background:var(--lane); border:1px solid var(--line); border-radius:3px; overflow:hidden; cursor:pointer; }
+.mbar i { position:absolute; top:0; bottom:0; }
+.mbar .gap { background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--no) 28%, transparent) 0 3px, transparent 3px 7px); }
+.mbar .kept { top:5px; bottom:5px; background:var(--wave); border-radius:1px; }
+.mbar .tick { width:2px; margin-left:-1px; background:var(--fg-2); }
+.mbar .tick.miss { background:var(--no); }
+.mbar .mph { width:2px; margin-left:-1px; background:var(--accent); box-shadow:0 0 6px var(--accent); }
+.evs { display:flex; flex-wrap:wrap; gap:3px; margin-top:6px; }
+.evs button { height:20px; padding:0 6px; font:500 11px/1 var(--sans); color:var(--fg-2); }
+.evs button .t { font-family:var(--mono); color:var(--muted); margin-left:4px; }
+.evs button.miss { color:var(--no); border-color:color-mix(in srgb, var(--no) 55%, transparent); background:color-mix(in srgb, var(--no) 8%, transparent); }
+
+/* tooltips: shown after a short hover on anything with a title */
+#tip { position:fixed; z-index:50; max-width:300px; padding:6px 9px; border:1px solid var(--line-2); border-radius:var(--r);
+  background:var(--panel); color:var(--fg); font:12px/1.45 var(--sans); box-shadow:0 6px 18px rgba(0,0,0,.35); pointer-events:none; }
+#tip[hidden] { display:none; }
+
+/* player overlays: where a meme / "during" insert will sit */
+#memebox, #durbox { position:absolute; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; border-radius:2px;
+  pointer-events:none; overflow:hidden; color:#fff; font:700 11px/1.2 var(--sans); letter-spacing:.04em; text-shadow:0 1px 2px #000; }
+#memebox { border:1px solid #ff4fa3; background:rgba(233,61,130,.30); }
+#durbox { border:1px solid #b49cff; background:rgba(154,124,242,.38); }
+#memebox[hidden], #durbox[hidden] { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" title="All paper edits"><span class="mark"></span>Paper edit</a>
+  <h1 id="h1"></h1>
+  <span id="saved"></span>
+  <span id="total"></span>
+  <label class="flag" title="Hide the clips you've dropped"><input type="checkbox" id="hidedrop">Hide dropped</label>
+  <label class="flag" title="Show what's said in each clip"><input type="checkbox" id="showwords" checked>Words</label>
+</header>
+<div class="wrap">
+  <main id="list"></main>
+  <aside>
+    <section class="panel">
+      <div class="vwrap"><video id="v" preload="metadata" playsinline></video><div id="memebox" hidden></div><div id="durbox" hidden></div></div>
+      <div id="now"></div>
+    </section>
+    <section class="panel mt" id="tracker" hidden>
+      <div class="mthead"><span>Coverage</span><span id="mtsum"></span></div>
+      <div id="stretches"></div>
+    </section>
+  </aside>
+</div>
+<div id="tip" hidden></div>
+<script>
+const DATA = /*DATA*/null;   // put in by server.py: name, title, rev, recordings, clips, events, state
+const CLIPS = DATA.clips, EVENTS = DATA.events, RECS = Object.fromEntries(DATA.recordings.map(r => [r.n, r]));
+const BY = Object.fromEntries(CLIPS.map(c => [c.label, c]));
+const KIND = { pick: "PICK", talk: "TALK", quiet: "QUIET" };
+const TYPES = ["VO", "Card", "Clip", "Meme", "Sound"];
+const MIN_SEG = 0.2;
+const $ = id => document.getElementById(id), v = $("v");
+let S = { order: CLIPS.map(c => c.label), drop: CLIPS.filter(c => c.off).map(c => c.label), segs: {}, notes: {}, zoom: [], broll: {}, vo: {}, memes: {}, inserts: {} };
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+const hms = t => `${Math.floor(t / 3600)}:${String(Math.floor(t % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const segsOf = c => S.segs[c.label] || c.segs;
+// The clip's range: its own in/out, widened if a nudge moved the start or end past it
+const lo = c => Math.min(c.in, segsOf(c)[0]?.[0] ?? c.in), hi = c => Math.max(c.out, segsOf(c).at(-1)?.[1] ?? c.out);
+const lenOf = c => segsOf(c).reduce((n, [a, b]) => n + b - a, 0);
+const dropped = l => S.drop.includes(l);
+const kept = (c, w) => segsOf(c).some(([a, b]) => a <= w[1] && w[1] < b);
+// ---- memes: overlays on a clip at a recording time (so trimming around them doesn't move them)
+const POS = [["tl", "top left"], ["t", "top"], ["tr", "top right"], ["l", "left"], ["c", "centre"], ["r", "right"],
+             ["bl", "bottom left"], ["b", "bottom"], ["br", "bottom right"], ["full", "full screen"], ["sound", "sound only"]];
+const SIZES = [[25, "small"], [40, "medium"], [60, "large"]];
+const memesOf = c => S.memes[c.label] || [];
+const keptOff = (c, t) => segsOf(c).reduce((n, [a, b]) => n + Math.max(0, Math.min(t, b) - a), 0);   // seconds into the clip as cut
+function memeHtml(c, m, k) {
+  const opt = (list, v) => list.map(([x, name]) => `<option value="${x}"${x == v ? " selected" : ""}>${name}</option>`).join("");
+  return `<div class="mm${m.unset ? " unset" : ""}" data-k="${k}"><b>MEME</b>
+    <span class="mat">${m.unset ? "⚠ place me" : "at " + keptOff(c, m.at).toFixed(1) + "s"}</span>
+    <button data-a="mhere" title="Move this meme to where the player is now (play or pause in this clip first)">◎ here</button><button data-mn="-0.5" title="Earlier">−½s</button><button data-mn="0.5" title="Later">+½s</button>
+    <input class="mt" value="${esc(m.text)}" placeholder="Which meme / reaction"><input class="ms" type="number" min="0.3" step="0.1" value="${m.sec}" title="How long it's on screen (seconds)">s
+    <select class="mp" title="Where it sits">${opt(POS, m.pos)}</select><select class="mz" title="How big"${m.pos === "full" || m.pos === "sound" ? " disabled" : ""}>${opt(SIZES, m.size)}</select>
+    <button data-a="mplay" title="Play from just before the meme">▶</button><button data-a="mdel" title="Remove this meme">✕</button></div>`;
+}
+// Where a box sits on the 16:9 frame, in % (left, top, width; height = width since the box is 16:9 too):
+// a 3x3 grid with a 3% margin, or the full frame. Same maths as timeline.py.
+function boxAt(pos, size) {
+  if (pos === "full") return [0, 0, 100];
+  const w = +size, col = { l: 0, tl: 0, bl: 0, t: 1, c: 1, b: 1, r: 2, tr: 2, br: 2 }[pos] ?? 1, row = { tl: 0, t: 0, tr: 0, l: 1, c: 1, r: 1, bl: 2, b: 2, br: 2 }[pos] ?? 2;
+  return [[3, (100 - w) / 2, 97 - w][col], [3, (100 - w) / 2, 97 - w][row], w];
+}
+function duringBox() {  // the purple box on the player while a "during" insert is on screen, where and how big it'll be
+  const q = queue[qi], box = $("durbox");
+  const c = q && BY[q.l], t = v.currentTime;
+  const i = c && !v.seeking && (S.inserts["~" + c.label] || []).find(i => { const at = i.at ?? segsOf(c)[0]?.[0]; return t >= at && t < at + (+i.sec || 0); });
+  if (!i) { box.hidden = true; return; }
+  const [x, y, w] = boxAt(i.pos || "b", i.size || 25);
+  Object.assign(box.style, { left: x + "%", top: y + "%", width: w + "%", height: w + "%" });
+  box.textContent = `${i.type.toUpperCase()}: ${i.label || "(no label yet)"}`; box.hidden = false;
+}
+function memeBox() {   // the pink preview box on the player while a meme is on screen
+  duringBox();
+  const q = queue[qi], box = $("memebox");
+  const m = q && !v.seeking && memesOf(BY[q.l]).find(m => !m.unset && v.currentTime >= m.at && v.currentTime < m.at + m.sec);
+  if (!m) { box.hidden = true; return; }
+  let x, y, w;
+  if (m.pos === "full") { x = y = 0; w = 100; }
+  else if (m.pos === "sound") { x = y = 2; w = 30; }
+  else {
+    w = m.size;
+    const col = { l: 0, tl: 0, bl: 0, t: 1, c: 1, b: 1, r: 2, tr: 2, br: 2 }[m.pos], row = { tl: 0, t: 0, tr: 0, l: 1, c: 1, r: 1, bl: 2, b: 2, br: 2 }[m.pos];
+    x = [3, (100 - w) / 2, 97 - w][col]; y = [3, (100 - w) / 2, 97 - w][row];
+  }
+  Object.assign(box.style, { left: x + "%", top: y + "%", width: w + "%", height: (m.pos === "sound" ? 12 : w) + "%" });
+  box.textContent = (m.pos === "sound" ? "🔊 " : "") + (m.text || "meme"); box.hidden = false;
+}
+
+// ---- saving: one save at a time, each naming the version it's based on, so a second tab can't undo this one's work
+let timer = null, rev = DATA.rev, saving = Promise.resolve();
+function save() {
+  clearTimeout(timer); $("saved").textContent = "saving..."; $("saved").className = "";
+  timer = setTimeout(() => { timer = null; saving = saving.then(send); }, 400);
+  total();
+}
+async function send() {
+  try {
+    const r = await fetch(`/api/state?edit=${DATA.name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rev, state: S }) });
+    if (r.status === 409) { $("saved").textContent = "NOT SAVED: changed in another tab. Reload this page"; $("saved").className = "err"; return; }
+    if (!r.ok) throw 0;
+    rev = (await r.json()).rev;
+    if (!timer) $("saved").textContent = "saved " + new Date().toLocaleTimeString();
+  } catch { $("saved").textContent = "NOT SAVED: is the server running?"; $("saved").className = "err"; }
+}
+addEventListener("beforeunload", e => { if (timer || $("saved").textContent !== "" && !$("saved").textContent.startsWith("saved")) e.preventDefault(); });
+function total() {
+  let t = 0;
+  for (const l of S.order) { const c = BY[l]; if (!c || dropped(l)) continue; t += lenOf(c); }
+  for (const [an, list] of Object.entries(S.inserts)) if (an[0] !== "~") for (const i of list) t += +i.sec || 0;   // "during" ones sit over a clip
+  renderTracker();
+  $("total").innerHTML = `<span class="ro"><i>Duration</i><b>${mmss(t)}</b></span>`;
+}
+
+// ---- coverage tracker: for each stretch in events.json, where the kept clips are (as cut) against its events.
+// An event with no kept footage within 5s of it is a gap (red), and so is any stretch between two events with nothing kept.
+const NEAR = 5;
+function stretchSegs(m) {
+  return S.order.map(l => BY[l]).filter(c => c && c.rec === m.rec && !dropped(c.label))
+    .flatMap(c => segsOf(c).map(([a, b]) => ({ a, b, l: c.label }))).filter(s => s.b > m.start - NEAR && s.a < m.end + NEAR);
+}
+function stretchEvents(m) {
+  return m.events;
+}
+function renderTracker() {
+  const box = $("stretches"); if (!box) return;
+  $("tracker").hidden = !EVENTS.length; if (!EVENTS.length) return;
+  const multi = new Set(EVENTS.map(m => m.rec)).size > 1;
+  let gaps = 0;
+  box.innerHTML = EVENTS.map((m, k) => {
+    const segs = stretchSegs(m), ev = stretchEvents(m), len = m.end - m.start;
+    const pct = t => (Math.max(m.start, Math.min(m.end, t)) - m.start) / len * 100;
+    const hit = t => segs.some(s => s.a <= t + NEAR && s.b >= t - NEAR);
+    const keptSec = segs.reduce((n, s) => n + Math.max(0, Math.min(s.b, m.end) - Math.max(s.a, m.start)), 0);
+    const bounds = [m.start, ...ev.map(e => e.t).filter(t => t > m.start && t < m.end), m.end];
+    let html = "";
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const a = bounds[i], b = bounds[i + 1];
+      if (b - a < 1 || segs.some(s => s.a < b && s.b > a)) continue;
+      gaps++;
+      html += `<i class="gap" style="left:${pct(a)}%;width:${pct(b) - pct(a)}%" title="Nothing kept from ${mmss(a - m.start)} to ${mmss(b - m.start)}"></i>`;
+    }
+    html += segs.map(s => `<i class="kept" style="left:${pct(s.a)}%;width:${Math.max(0.4, pct(s.b) - pct(s.a))}%"></i>`).join("");
+    const evs = ev.map(e => {
+      const ok = hit(e.t); if (!ok) gaps++;
+      html += `<i class="tick${ok ? "" : " miss"}" style="left:${pct(e.t)}%"></i>`;
+      return `<button class="${ok ? "" : "miss"}" data-mk="${k}" data-t="${e.t}" title="${esc(e.name)} at ${mmss(e.t - m.start)}${ok ? ": click to play it" : ` has no kept clip within ${NEAR}s: click to go to the nearest clip`}">${ok ? "" : "✕ "}${esc(e.name)}<span class="t">${mmss(e.t - m.start)}</span></button>`;
+    }).join("");
+    return `<div class="stretch"><div class="mh"><b>${multi ? `${m.rec} · ` : ""}${esc(m.title)}</b><span class="opp"></span>
+      <span class="res">${esc(m.result)}</span>
+      <span class="cov" title="Kept footage (as cut) out of the whole stretch">${mmss(keptSec)} / ${mmss(len)}</span></div>
+      <div class="mbar" data-mk="${k}" title="Click to play the nearest kept clip from that point">${html}<i class="mph" hidden></i></div>
+      <div class="evs">${evs}</div></div>`;
+  }).join("");
+  $("mtsum").textContent = gaps ? `${gaps} gap${gaps > 1 ? "s" : ""}` : "all covered";
+  $("mtsum").style.color = gaps ? "var(--no)" : "var(--yes)";
+  stretchHead();
+}
+function stretchGo(m, t) {   // play the kept clip at t, or the nearest one
+  const segs = stretchSegs(m); if (!segs.length) return;
+  const s = segs.find(s => s.a <= t && t < s.b) || segs.reduce((x, y) => Math.min(Math.abs(y.a - t), Math.abs(y.b - t)) < Math.min(Math.abs(x.a - t), Math.abs(x.b - t)) ? y : x);
+  playCut(BY[s.l], Math.max(s.a, Math.min(s.b - 0.1, t)), 1);
+}
+function stretchHead() {   // the orange playhead on the strip while a clip from that stretch plays
+  const q = queue[qi], c = q && BY[q.l], t = v.currentTime;
+  document.querySelectorAll(".mbar").forEach(el => {
+    const m = EVENTS[+el.dataset.mk], ph = el.querySelector(".mph");
+    const on = c && c.rec === m.rec && t >= m.start && t <= m.end;
+    ph.hidden = !on; if (on) ph.style.left = (t - m.start) / (m.end - m.start) * 100 + "%";
+  });
+}
+$("stretches").addEventListener("click", e => {
+  const b = e.target.closest("button[data-t]"), bar = e.target.closest(".mbar");
+  if (b) return stretchGo(EVENTS[+b.dataset.mk], +b.dataset.t);
+  if (bar) { const m = EVENTS[+bar.dataset.mk], r = bar.getBoundingClientRect(); stretchGo(m, m.start + (e.clientX - r.left) / r.width * (m.end - m.start)); }
+});
+
+// ---- rendering
+const isPlaying = l => playing === l && !!queue[qi] && !v.paused;
+function syncPlay() {   // the ▶ on the clip that's playing shows ⏸
+  document.querySelectorAll('.clip button[data-a="play"]').forEach(b => { const on = isPlaying(b.closest(".clip").dataset.l); b.textContent = on ? "⏸" : "▶"; b.classList.toggle("on", on); });
+}
+function saidHtml(c) {   // the words, with the ones cut out struck through
+  let out = "", cut = false;
+  for (const [w, a, b] of c.words) {
+    const gone = !segsOf(c).some(([s, e]) => (a + b) / 2 >= s && (a + b) / 2 < e);
+    if (gone !== cut) { out += gone ? "<s>" : "</s>"; cut = gone; }
+    out += esc(w) + " ";
+  }
+  return out + (cut ? "</s>" : "");
+}
+function clipHtml(c) {
+  const edited = (S.segs[c.label] ? '<span class="edited">edited here</span>' : "") +
+    (S.zoom.includes(c.label) ? ' <span class="tag">PUNCH-IN</span>' : "") + (c.label in S.broll ? ' <span class="tag">B-ROLL</span>' : "") + (c.label in S.vo ? ' <span class="tag">VO</span>' : "") + (memesOf(c).length ? ` <span class="tag meme">MEME ×${memesOf(c).length}</span>` : "");
+  return `<div class="clip k-${c.kind}${dropped(c.label) ? " dropped" : ""}" data-l="${c.label}">
+    <div class="head"><span class="grip" draggable="true" title="Drag to move this clip">⋮⋮</span><span class="lab">${c.label}</span>
+      <span class="k">${KIND[c.kind] || c.kind.toUpperCase()}</span>
+      <span class="ttl" title="${esc(c.why)}">${esc(c.title)}</span>${edited}<span class="len">${mmss(lenOf(c))}</span></div>
+    <div class="bar">
+      <span class="grp"><button class="ic play${isPlaying(c.label) ? " on" : ""}" data-a="play" title="Play this clip as cut · click again to pause · Space pauses / resumes">${isPlaying(c.label) ? "⏸" : "▶"}</button><button class="ic" data-a="from" title="Play the whole edit from this clip">▶▶</button></span>
+      <span class="grp"><button data-a="drop" title="${dropped(c.label) ? "Put this clip back in the edit" : "Take this clip out of the edit"}">${dropped(c.label) ? "Restore" : "Drop"}</button><button data-a="note" title="Leave a note on this clip. It goes on the clip's marker in your editor">Note</button><button data-a="ins" title="Add a card before this clip. Switch its type to VO / clip / sound etc., and set it before, during (over the clip at a moment you pick, no extra time) or after">+ Insert</button><button data-a="meme" title="Put a meme / reaction over this clip, starting where the player is in it (or at its start). It doesn't stop the video: a pink box on the player shows where it'll sit. In your editor it's a placeholder on the Memes track">+ Meme</button></span>
+      <span class="grp toggles"><label class="flag${S.zoom.includes(c.label) ? " on" : ""}" title="Zoom in a little on this clip in your editor"><input type="checkbox" class="zoom"${S.zoom.includes(c.label) ? " checked" : ""}>Punch-in</label><label class="flag${c.label in S.broll ? " on" : ""}" title="A labelled placeholder over this clip on its own B-roll track (back-to-back B-roll clips become one placeholder)"><input type="checkbox" class="broll"${c.label in S.broll ? " checked" : ""}>B-roll</label><label class="flag${c.label in S.vo ? " on" : ""}" title="You'll talk over this clip: your editor gets it with its sound switched off and a VO slot over it"><input type="checkbox" class="vo"${c.label in S.vo ? " checked" : ""}>VO</label></span>
+    </div>
+    <div class="said">${saidHtml(c)}</div>
+    <div class="tl" data-l="${c.label}"><canvas></canvas></div>
+    <div class="tltimes">${tlTimes(c)}</div>
+    <input class="brolllabel" placeholder="B-roll over ${c.label}, e.g. a screenshot of the scoreboard" value="${esc(S.broll[c.label] || "")}"${c.label in S.broll ? "" : " hidden"}>
+    <input class="volabel" placeholder="What you'll say over ${c.label} (optional)" value="${esc(S.vo[c.label] || "")}"${c.label in S.vo ? "" : " hidden"}>
+    <div class="memes">${memesOf(c).map((m, k) => memeHtml(c, m, k)).join("")}</div>
+    <input class="note" placeholder="Note on ${c.label}" value="${esc(S.notes[c.label] || "")}"${S.notes[c.label] ? "" : " hidden"}></div>`;
+}
+// An insert's anchor: "_start", "_end", "<label>" (after that clip), "^<label>" (before it) or "~<label>" (during it:
+// over the clip from its start, so it doesn't add time). Cards go before by default.
+const WHERE = { "^": "before", "~": "during" };
+const whereOf = an => WHERE[an[0]] || "after", labelOf = an => an.replace(/^[\^~]/, "");
+const anchorFor = (l, where) => ({ before: "^", during: "~", after: "" })[where] + l;
+function insHtml(anchor, i, k) {
+  const clip = anchor[0] !== "_", where = whereOf(anchor), l = labelOf(anchor);
+  const c = BY[l], timed = where === "during" && c;
+  const when = timed ? `<span class="mat">at ${keptOff(c, i.at ?? segsOf(c)[0]?.[0] ?? c.in).toFixed(1)}s</span>
+    <button data-a="dhere" title="Move it to where the player is now (play or pause in ${l} first)">◎ here</button><button data-dn="-0.5" title="Earlier">−½s</button><button data-dn="0.5" title="Later">+½s</button><button data-a="dplay" title="Play from just before it">▶</button>
+    <select class="dp" title="Where it sits over the video">${POS.filter(([x]) => x !== "sound").map(([x, n]) => `<option value="${x}"${x === (i.pos || "b") ? " selected" : ""}>${n}</option>`).join("")}</select><select class="dz" title="How big"${(i.pos || "b") === "full" ? " disabled" : ""}>${SIZES.map(([x, n]) => `<option value="${x}"${x == (i.size || 25) ? " selected" : ""}>${n}</option>`).join("")}</select>` : "";
+  return `<div class="ins" data-anchor="${anchor}" data-k="${k}"><b>${clip ? where.toUpperCase() + " " + l : "INSERT"}</b>${when}
+    <select class="it">${TYPES.filter(t => t !== "Meme" || clip || i.type === "Meme").map(t => `<option${t === i.type ? " selected" : ""}>${t}</option>`).join("")}</select>
+    <input class="il" value="${esc(i.label)}" placeholder="What goes here"><input class="is" type="number" min="1" step="1" value="${i.sec}" title="Seconds">s
+    ${clip ? `<select class="iw" title="Before the clip, over it (doesn't add time), or after it">${["before", "during", "after"].map(w => `<option${w === where ? " selected" : ""}>${w}</option>`).join("")}</select>` : ""}<button data-a="delins" title="Remove this insert">✕</button></div>`;
+}
+function render() {
+  const keep = window.scrollY, seen = new Set(), hide = $("hidedrop").checked;
+  let html = (S.inserts._start || []).map((i, k) => insHtml("_start", i, k)).join("") +
+    '<div class="addstart"><button data-a="insstart">+ insert at the start</button></div>';
+  for (const l of S.order) {
+    const c = BY[l]; if (!c) continue;
+    if (!seen.has(c.rec)) { seen.add(c.rec); html += `<div class="day">${c.rec} · ${esc(RECS[c.rec].title)} <span class="dstat" data-d="${c.rec}"></span></div>`; }
+    html += (S.inserts["^" + l] || []).map((i, k) => insHtml("^" + l, i, k)).join("");
+    if (!(hide && dropped(l))) html += clipHtml(c);
+    html += (S.inserts["~" + l] || []).map((i, k) => insHtml("~" + l, i, k)).join("");
+    html += (S.inserts[l] || []).map((i, k) => insHtml(l, i, k)).join("");
+  }
+  html += (S.inserts._end || []).map((i, k) => insHtml("_end", i, k)).join("") +
+    '<div class="addstart"><button data-a="insend">+ insert at the end</button></div>';
+  $("list").innerHTML = html;
+  recStats(); total(); watchTls(); window.scrollTo(0, keep);
+}
+function recStats() {
+  document.querySelectorAll(".dstat").forEach(el => {
+    const cs = S.order.map(l => BY[l]).filter(c => c && c.rec == el.dataset.d && !dropped(c.label));
+    el.textContent = `· ${cs.length} clips · ${mmss(cs.reduce((n, c) => n + lenOf(c), 0))}`;
+  });
+}
+function rerow(l) {
+  const el = document.querySelector(`.clip[data-l="${l}"]`); if (!el) return render();
+  el.outerHTML = clipHtml(BY[l]); recStats(); save();
+  const tl = document.querySelector(`.tl[data-l="${l}"]`); if (tl) { seen.observe(tl); drawTl(tl); }
+}
+
+// ---- cutting
+function setSegs(c, segs) {
+  segs = segs.filter(([a, b]) => b - a >= MIN_SEG).map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]);
+  if (JSON.stringify(segs) === JSON.stringify(c.segs)) delete S.segs[c.label]; else S.segs[c.label] = segs;
+}
+const minus = (segs, a, b) => segs.flatMap(([s, e]) => [[s, Math.min(e, a)], [Math.max(s, b), e]]).filter(([s, e]) => e - s > 0);
+function plus(segs, a, b) {
+  const all = [...segs, [a, b]].sort((x, y) => x[0] - y[0]), out = [];
+  for (const [s, e] of all) { if (out.length && s <= out.at(-1)[1] + 0.01) out.at(-1)[1] = Math.max(out.at(-1)[1], e); else out.push([s, e]); }
+  return out.map(([s, e]) => [Math.max(s, lo(c0)), Math.min(e, hi(c0))]);
+}
+let c0 = null;
+
+// ---- trim bar: the clip's whole in..out, kept parts plain, cuts red, loudness drawn through it.
+// Scroll zooms in around the mouse; Shift+scroll (or a sideways swipe) slides along. The zoom isn't saved.
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const cutsOf = c => { const out = []; let t = lo(c); for (const [a, b] of segsOf(c)) { if (a > t + 0.01) out.push([t, a]); t = b; } if (hi(c) > t + 0.01) out.push([t, hi(c)]); return out; };
+const VIEW = {}, MIN_VIEW = 1;   // seconds shown at the most zoomed in
+function viewOf(c) {
+  const v0 = VIEW[c.label]; if (!v0) return [lo(c), hi(c)];
+  const span = Math.min(v0[1] - v0[0], hi(c) - lo(c)), a = Math.max(lo(c), Math.min(hi(c) - span, v0[0]));
+  return [a, a + span];
+}
+function setView(c, a, b) {
+  const full = hi(c) - lo(c), span = Math.max(Math.min(MIN_VIEW, full), Math.min(full, b - a));
+  if (span >= full - 0.001) { delete VIEW[c.label]; return; }
+  a = Math.max(lo(c), Math.min(hi(c) - span, a)); VIEW[c.label] = [a, a + span];
+}
+const tlT = (c, el, x) => { const [a, b] = viewOf(c); return a + Math.max(0, Math.min(1, x / el.clientWidth)) * (b - a); };
+const tlX = (c, el, t) => { const [a, b] = viewOf(c); return (t - a) / (b - a) * el.clientWidth; };
+function tlTimes(c) {
+  const [a, b] = viewOf(c), z = VIEW[c.label];
+  return `<span>${hms(a)}</span><span${z ? ' class="tlzoom"' : ""}>${z ? `zoomed: ${(b - a).toFixed(1)}s of ${mmss(hi(c) - lo(c))} shown` : `${mmss(hi(c) - lo(c))} with cuts shown in red`}</span><span>${hms(b)}</span>`;
+}
+$("list").addEventListener("wheel", e => {
+  const el = e.target.closest(".tl"); if (!el) return;
+  const c = BY[el.dataset.l]; if (!c) return;
+  e.preventDefault();
+  const [a, b] = viewOf(c), span = b - a, sideways = e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  if (sideways) { const d = (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX); setView(c, a + d / el.clientWidth * span, b + d / el.clientWidth * span); }
+  else {
+    const t = tlT(c, el, e.offsetX), f = Math.exp(e.deltaY * 0.0015), ns = span * f;
+    const r = (t - a) / span; setView(c, t - r * ns, t - r * ns + ns);
+  }
+  drawTl(el);
+  const times = el.parentElement.querySelector(".tltimes"); if (times) times.innerHTML = tlTimes(c);
+}, { passive: false });
+let tdrag = null, head = null;
+function drawTl(el) {
+  const c = BY[el.dataset.l]; if (!c || !el.clientWidth) return;
+  const cv = el.querySelector("canvas"), dpr = devicePixelRatio || 1, w = el.clientWidth, h = el.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  g.fillStyle = css("--speech");                                     // speech along the bottom
+  c.words.forEach(([, a, b]) => g.fillRect(tlX(c, el, a), h - 5, Math.max(1, tlX(c, el, b) - tlX(c, el, a)), 5));
+  const m = c.mix; g.fillStyle = css("--wave");
+  if (m) for (let x = 0; x < w; x++) {
+    const i0 = Math.floor((tlT(c, el, x) - m.t0) / m.step), i1 = Math.max(i0 + 1, Math.floor((tlT(c, el, x + 1) - m.t0) / m.step));
+    let db = -90; for (let i = i0; i < i1; i++) if (m.db[i] > db) db = m.db[i];
+    const bar = Math.max(0, Math.min(1, (db + 60) / 50)) * (h - 12);
+    g.fillRect(x, (h - 5) / 2 - bar / 2, 1, Math.max(1, bar));
+  }
+  const shade = (a, b, alpha) => { g.globalAlpha = alpha; g.fillStyle = css("--no"); g.fillRect(tlX(c, el, a), 0, tlX(c, el, b) - tlX(c, el, a), h); g.globalAlpha = 1; };
+  const cuts = tdrag && tdrag.el === el && tdrag.cuts ? tdrag.cuts : cutsOf(c);
+  cuts.forEach(([a, b]) => { shade(a, b, 0.22); g.fillStyle = css("--no"); g.fillRect(tlX(c, el, a) - 1, 0, 2, h); g.fillRect(tlX(c, el, b) - 1, 0, 2, h); });
+  if (tdrag && tdrag.el === el && tdrag.mode === "new" && tdrag.moved) shade(Math.min(tdrag.t0, tdrag.t1), Math.max(tdrag.t0, tdrag.t1), 0.45);
+  g.fillStyle = css("--ins");                                        // "during" inserts: purple bars just under the top
+  (S.inserts["~" + c.label] || []).forEach(i => { const at = i.at ?? segsOf(c)[0]?.[0]; g.fillRect(tlX(c, el, at), 9, Math.max(3, tlX(c, el, at + (+i.sec || 0)) - tlX(c, el, at)), 7); });
+  g.fillStyle = css("--chat");                                       // memes: pink bars along the top
+  memesOf(c).forEach(m => { if (!m.unset) g.fillRect(tlX(c, el, m.at), 0, Math.max(3, tlX(c, el, m.at + m.sec) - tlX(c, el, m.at)), 8); });
+  if (head && head.l === c.label) { g.fillStyle = css("--accent"); g.fillRect(tlX(c, el, head.t) - 1, 0, 2, h); }
+}
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) drawTl(e.target); }), { rootMargin: "400px" });
+function watchTls() { document.querySelectorAll(".tl").forEach(el => seen.observe(el)); }
+function tlHit(c, el, x) {
+  const cuts = cutsOf(c);
+  for (let i = 0; i < cuts.length; i++)
+    for (const side of [0, 1]) {
+      const t = cuts[i][side];
+      if (Math.abs(tlX(c, el, t) - x) <= 6 && t > lo(c) + 0.01 && t < hi(c) - 0.01) return { mode: "edge", i, side };   // the clip's own ends aren't handles
+    }
+  const t = tlT(c, el, x), i = cuts.findIndex(([a, b]) => t > a && t < b);
+  return i >= 0 ? { mode: "incut", i } : { mode: "new" };
+}
+// Play the clip as cut from recording time t (cut parts skipped), optionally starting `lead` seconds of kept footage earlier.
+function playCut(c, t, lead = 0) {
+  const segs = segsOf(c);
+  let k = segs.findIndex(([, b]) => b > t); if (k < 0) return;
+  let from = Math.max(t, segs[k][0]), need = lead;
+  while (need > 0) {                                   // walk back through kept footage only
+    const back = Math.min(need, from - segs[k][0]); from -= back; need -= back;
+    if (need > 0 && k > 0) { k--; from = segs[k][1]; } else break;
+  }
+  queue = segs.slice(k).map(([a, b], j) => ({ l: c.label, a: j ? a : from, b })); qi = 0; go();
+}
+const playAround = (c, t) => playCut(c, t, 2);         // hear the join after a change
+$("list").addEventListener("pointermove", e => {
+  const el = e.target.closest(".tl"); if (!el) return;
+  const c = BY[el.dataset.l], x = e.offsetX;
+  if (!tdrag) { const h = tlHit(c, el, x).mode; el.classList.toggle("edge", h === "edge"); el.classList.toggle("incut", h === "incut"); return; }
+  if (tdrag.el !== el) return;
+  if (Math.abs(x - tdrag.x0) > 3) tdrag.moved = true;
+  const t = tlT(c, el, x);
+  if (tdrag.mode === "new") tdrag.t1 = t;
+  else if (tdrag.mode === "edge") { tdrag.cuts = cutsOf(c).map(p => [...p]); tdrag.cuts[tdrag.i][tdrag.side] = t; }
+  drawTl(el);
+});
+$("list").addEventListener("pointerdown", e => {
+  const el = e.target.closest(".tl"); if (!el) return;
+  try { el.setPointerCapture(e.pointerId); } catch {}
+  const c = BY[el.dataset.l], t = tlT(c, el, e.offsetX);
+  tdrag = { el, ...tlHit(c, el, e.offsetX), x0: e.offsetX, t0: t, t1: t, moved: false };
+});
+$("list").addEventListener("pointerup", e => {
+  if (!tdrag) return;
+  const d = tdrag, el = d.el, c = BY[el.dataset.l]; tdrag = null; c0 = c;
+  const snapEnds = t => t - lo(c) < 0.3 ? lo(c) : hi(c) - t < 0.3 ? hi(c) : t;   // a cut dragged to within 0.3s of an end trims to it
+  let at = null;
+  if (d.mode === "new" && d.moved) { const a = snapEnds(Math.min(d.t0, d.t1)), b = snapEnds(Math.max(d.t0, d.t1)); setSegs(c, minus(segsOf(c), a, b)); at = a; }
+  else if (d.mode === "edge" && d.moved && d.cuts) {
+    let segs = [[lo(c), hi(c)]];
+    for (const [a, b] of d.cuts) segs = minus(segs, snapEnds(Math.min(a, b)), snapEnds(Math.max(a, b)));
+    setSegs(c, segs); at = d.cuts[d.i][d.side];
+  }
+  else if (d.mode === "incut" && !d.moved) { const [a, b] = cutsOf(c)[d.i]; setSegs(c, plus(segsOf(c), a, b)); at = a; }
+  else if (!d.moved) return playCut(c, d.t0);   // play from the click to the end of the clip as cut
+  else return drawTl(el);
+  rerow(c.label);
+  if (at !== null) playAround(c, at);
+});
+
+$("list").addEventListener("change", e => {
+  const el = e.target.closest(".clip"); if (!el) return;
+  const l = el.dataset.l;
+  if (e.target.classList.contains("zoom")) { S.zoom = e.target.checked ? [...S.zoom, l] : S.zoom.filter(x => x !== l); rerow(l); }
+  if (e.target.classList.contains("broll")) {
+    if (e.target.checked) S.broll[l] = S.broll[l] || ""; else delete S.broll[l];
+    rerow(l);
+    if (e.target.checked) document.querySelector(`.clip[data-l="${l}"] .brolllabel`)?.focus();
+  }
+  if (e.target.classList.contains("vo")) {
+    if (e.target.checked) S.vo[l] = S.vo[l] || ""; else delete S.vo[l];
+    rerow(l);
+    if (e.target.checked) document.querySelector(`.clip[data-l="${l}"] .volabel`)?.focus();
+  }
+});
+
+// ---- playback
+let queue = [], qi = 0, playing = null;
+function playFrom(l, through) {
+  const start = S.order.indexOf(l), ls = through ? S.order.slice(start).filter(x => !dropped(x)) : [l];
+  queue = ls.flatMap(x => segsOf(BY[x]).map(([a, b]) => ({ l: x, a, b })));
+  qi = 0; go();
+}
+function go(t) {
+  const q = queue[qi]; if (!q) { v.pause(); return; }
+  const c = BY[q.l], src = `/edits/${DATA.name}/${c.rec}/preview.mp4`;
+  // paused while seeking, so no stale frame or audio from before the jump plays
+  const seek = () => { v.pause(); v.addEventListener("seeked", () => v.play(), { once: true }); v.currentTime = t ?? q.a; };
+  if (!v.src.endsWith(src)) { v.src = src; v.addEventListener("loadedmetadata", seek, { once: true }); } else seek();
+  if (playing !== q.l) {
+    document.querySelector(".clip.current")?.classList.remove("current");
+    const el = document.querySelector(`.clip[data-l="${q.l}"]`);
+    el?.classList.add("current"); playing = q.l;
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+  $("now").textContent = `${c.label} · ${hms(q.a)} in ${RECS[c.rec].title} · ${c.title}`;
+}
+// Cut points are checked every frame (timeupdate only fires about 4 times a second, which overran cuts)
+(function tick() {
+  const q = queue[qi];
+  if (q && !v.paused && !v.seeking && v.currentTime >= q.b - 0.03) { qi++; go(); }
+  memeBox();
+  requestAnimationFrame(tick);
+})();
+["seeked", "pause"].forEach(ev => v.addEventListener(ev, memeBox));
+["play", "pause", "ended"].forEach(ev => v.addEventListener(ev, syncPlay));
+v.addEventListener("timeupdate", () => {
+  stretchHead(); memeBox();                                               // backup for the meme preview box when frames aren't drawn
+  const q = queue[qi]; if (!q || v.seeking) return;
+  if (v.currentTime >= q.b - 0.03) { qi++; return go(); }   // backup for when frames aren't drawn (tab in the background)
+  const el = document.querySelector(`.clip[data-l="${q.l}"]`); if (!el) return;
+  const c = BY[q.l], t = v.currentTime;
+  const prev = head && head.l !== q.l && document.querySelector(`.tl[data-l="${head.l}"]`);
+  head = { l: q.l, t }; if (prev) drawTl(prev);
+  const tl = el.querySelector(".tl"); if (tl) drawTl(tl);
+});
+
+// ---- events
+$("list").addEventListener("click", e => {
+  const ins = e.target.closest(".ins"), el = e.target.closest(".clip"), a = e.target.dataset.a;
+  if (a === "insstart" || a === "insend") { (S.inserts[a === "insstart" ? "_start" : "_end"] ||= []).push({ type: "VO", label: "", sec: 5 }); save(); return render(); }
+  const dn = e.target.dataset.dn;
+  if (ins && (dn || a === "dhere" || a === "dplay")) {
+    const an = ins.dataset.anchor, i = S.inserts[an][+ins.dataset.k], c = BY[labelOf(an)], l = c.label;
+    i.at ??= segsOf(c)[0]?.[0] ?? c.in;
+    if (dn) { i.at = +Math.max(lo(c), Math.min(hi(c) - 0.1, i.at + +dn)).toFixed(2); save(); render(); return playCut(c, i.at, 1); }
+    if (a === "dhere") {
+      if (!head || head.l !== l) return alert(`Play ${l} and pause where this should start, then press ◎ here.`);
+      i.at = +head.t.toFixed(2); save(); return render();
+    }
+    return playCut(c, i.at, 1);
+  }
+  if (ins && a === "delins") { S.inserts[ins.dataset.anchor].splice(+ins.dataset.k, 1); if (!S.inserts[ins.dataset.anchor].length) delete S.inserts[ins.dataset.anchor]; save(); return render(); }
+  if (!el) return;
+  const c = BY[el.dataset.l], l = c.label;
+  const mmEl = e.target.closest(".mm"), m = mmEl && memesOf(c)[+mmEl.dataset.k];
+  if (m) {
+    const mn = e.target.dataset.mn;
+    if (mn) { m.at = Math.max(lo(c), Math.min(hi(c) - 0.1, m.at + +mn)); delete m.unset; rerow(l); return playCut(c, m.at, 1); }
+    if (a === "mhere") {
+      if (!head || head.l !== l) return alert(`Play ${l} and pause where the meme should start, then press ◎ here.`);
+      m.at = +head.t.toFixed(2); delete m.unset; return rerow(l);
+    }
+    if (a === "mplay") return playCut(c, m.at, 1);
+    if (a === "mdel") { S.memes[l].splice(+mmEl.dataset.k, 1); if (!S.memes[l].length) delete S.memes[l]; return rerow(l); }
+    return;
+  }
+  if (!a) return;
+  if (a === "play") {
+    if (isPlaying(l)) v.pause();                                            // ⏸ pauses
+    else if (playing === l && queue[qi]?.l === l && v.currentTime > queue[qi].a) v.play();   // ▶ after a pause carries on
+    else playFrom(l, false);
+  }
+  else if (a === "from") playFrom(l, true);
+  else if (a === "drop") { S.drop = dropped(l) ? S.drop.filter(x => x !== l) : [...S.drop, l]; rerow(l); }
+  else if (a === "note") { const n = el.querySelector(".note"); n.hidden = false; n.focus(); }
+  else if (a === "ins") { (S.inserts["^" + l] ||= []).push({ type: "Card", label: "", sec: 5 }); save(); render(); }
+  else if (a === "meme") {
+    const at = head && head.l === l ? +head.t.toFixed(2) : segsOf(c)[0]?.[0] ?? c.in;
+    (S.memes[l] ||= []).push({ at, sec: 1.5, pos: "c", size: 40, text: "" }); rerow(l);
+    document.querySelector(`.clip[data-l="${l}"] .mm:last-child .mt`)?.focus();
+  }
+});
+$("list").addEventListener("input", e => {
+  const ins = e.target.closest(".ins"), el = e.target.closest(".clip");
+  if (ins) {
+    const i = S.inserts[ins.dataset.anchor][+ins.dataset.k];
+    if (e.target.classList.contains("it")) {
+      i.type = e.target.value;
+      const an = ins.dataset.anchor;
+      if (i.type === "Meme" && an[0] !== "_") { insToMeme(an, +ins.dataset.k); return; }   // memes are overlays, not slots
+      if (i.type === "Card" && whereOf(an) === "after" && an[0] !== "_") { moveIns(an, +ins.dataset.k, "before"); return render(); }   // cards go before the clip
+    }
+    if (e.target.classList.contains("iw")) { moveIns(ins.dataset.anchor, +ins.dataset.k, e.target.value); return render(); }
+    if (e.target.classList.contains("dp")) { i.pos = e.target.value; ins.querySelector(".dz").disabled = i.pos === "full"; }
+    if (e.target.classList.contains("dz")) i.size = +e.target.value;
+    if (e.target.classList.contains("il")) i.label = e.target.value;
+    if (e.target.classList.contains("is")) i.sec = Math.max(1, +e.target.value || 1);
+    return save();
+  }
+  const mmEl = e.target.closest(".mm");
+  if (el && mmEl) {
+    const m = memesOf(BY[el.dataset.l])[+mmEl.dataset.k];
+    if (e.target.classList.contains("mt")) m.text = e.target.value;
+    if (e.target.classList.contains("ms")) m.sec = Math.max(0.3, +e.target.value || 1.5);
+    if (e.target.classList.contains("mp")) { m.pos = e.target.value; mmEl.querySelector(".mz").disabled = m.pos === "full" || m.pos === "sound"; }
+    if (e.target.classList.contains("mz")) m.size = +e.target.value;
+    const tl = el.querySelector(".tl"); if (tl) drawTl(tl);
+    return save();
+  }
+  if (el && e.target.classList.contains("brolllabel")) { S.broll[el.dataset.l] = e.target.value; return save(); }
+  if (el && e.target.classList.contains("volabel")) { S.vo[el.dataset.l] = e.target.value; return save(); }
+  if (el && e.target.classList.contains("note")) { const t = e.target.value.trim(); if (t) S.notes[el.dataset.l] = e.target.value; else delete S.notes[el.dataset.l]; save(); }
+});
+// An insert switched to "Meme" becomes a pink meme overlay on its clip: at its "during" moment if it had one,
+// else where the player is in that clip, else the clip's start (before) or last 1.5s (after). Keeps the text.
+function insToMeme(an, k) {
+  const c = BY[labelOf(an)], [it] = S.inserts[an].splice(k, 1), segs = segsOf(c);
+  if (!S.inserts[an].length) delete S.inserts[an];
+  const at = it.at ?? (head && head.l === c.label ? head.t : whereOf(an) === "before" ? segs[0][0] : Math.max(segs.at(-1)[0], segs.at(-1)[1] - 1.5));
+  (S.memes[c.label] ||= []).push({ at: +at.toFixed(2), sec: 1.5, pos: "c", size: 40, text: it.label || "" });
+  render(); save();
+  document.querySelector(`.clip[data-l="${c.label}"] .mm:last-child .mt`)?.focus();
+}
+// move an insert before / during / after its clip
+function moveIns(an, k, where) {
+  const to = anchorFor(labelOf(an), where); if (to === an) return;
+  const [it] = S.inserts[an].splice(k, 1), c = BY[labelOf(an)];
+  if (where === "during" && c && it.at == null) it.at = +(head && head.l === c.label ? head.t : segsOf(c)[0]?.[0] ?? c.in).toFixed(2);
+  if (!S.inserts[an].length) delete S.inserts[an];
+  (S.inserts[to] ||= []).push(it); save();
+}
+// tooltips: an element's title becomes a styled tip after a short hover (the title moves to data-tip so the browser's own doesn't show too)
+(() => {
+  const tip = $("tip"); let tt = null, on = null;
+  const hide = () => { clearTimeout(tt); tt = null; on = null; tip.hidden = true; };
+  document.addEventListener("mouseover", e => {
+    const el = e.target.closest("[title], [data-tip]");
+    if (el === on) return;
+    hide(); if (!el) return;
+    if (el.hasAttribute("title")) { if (el.title) el.dataset.tip = el.title; el.removeAttribute("title"); }
+    if (!el.dataset.tip) return;
+    on = el;
+    tt = setTimeout(() => {
+      tip.textContent = el.dataset.tip; tip.hidden = false;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      const x = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+      const y = r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6;
+      Object.assign(tip.style, { left: x + "px", top: y + "px" });
+    }, 450);
+  });
+  ["mousedown", "scroll", "keydown"].forEach(ev => addEventListener(ev, hide, true));
+})();
+
+// drag to move
+let dragL = null;
+$("list").addEventListener("dragstart", e => { const el = e.target.closest(".clip"); if (!el) return; dragL = el.dataset.l; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(el, 10, 10); });
+$("list").addEventListener("dragover", e => {
+  const el = e.target.closest(".clip"); if (!dragL || !el) return; e.preventDefault();
+  document.querySelectorAll(".over-top, .over-bottom").forEach(x => x.classList.remove("over-top", "over-bottom"));
+  const r = el.getBoundingClientRect(); el.classList.add(e.clientY < r.top + r.height / 2 ? "over-top" : "over-bottom");
+});
+$("list").addEventListener("drop", e => {
+  const el = e.target.closest(".clip"); if (!dragL || !el || el.dataset.l === dragL) return; e.preventDefault();
+  const after = el.classList.contains("over-bottom");
+  S.order = S.order.filter(x => x !== dragL);
+  S.order.splice(S.order.indexOf(el.dataset.l) + (after ? 1 : 0), 0, dragL);
+  dragL = null; save(); render();
+});
+$("list").addEventListener("dragend", () => { dragL = null; document.querySelectorAll(".over-top, .over-bottom").forEach(x => x.classList.remove("over-top", "over-bottom")); });
+$("hidedrop").onchange = render;
+$("showwords").onchange = e => $("list").classList.toggle("nowords", !e.target.checked);
+addEventListener("resize", () => document.querySelectorAll(".tl").forEach(el => { const r = el.getBoundingClientRect(); if (r.bottom > -400 && r.top < innerHeight + 400) drawTl(el); }));
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, textarea, select")) return;
+  if (e.key === " ") { e.preventDefault(); if (v.paused) { if (queue[qi]) v.play(); } else v.pause(); }
+});
+
+if (DATA.state) {
+  S = { ...S, ...DATA.state };
+  const known = new Set(S.order);   // clips added since this edit was last saved: in at their spot in the recording
+  for (const c of CLIPS) if (!known.has(c.label)) {
+    const after = S.order.findLast(l => BY[l] && (BY[l].rec < c.rec || (BY[l].rec === c.rec && BY[l].in <= c.in)));
+    S.order.splice(after ? S.order.indexOf(after) + 1 : 0, 0, c.label);
+    if (c.off && !S.drop.includes(c.label)) S.drop.push(c.label);
+  }
+}
+$("h1").textContent = document.title = DATA.title;
+render();
+</script>
+</body>
+</html>

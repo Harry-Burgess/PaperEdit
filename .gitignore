@@ -1,0 +1,8 @@
+# yours, never for the repository
+.env
+edits/
+
+.venv/
+venv/
+__pycache__/
+*.pyc
