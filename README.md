@@ -131,6 +131,15 @@ pip install -r requirements-gpu.txt
 
 If the GPU can't be used, Paper Edit says why and uses the CPU.
 
+## Tests
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+They use temporary folders and ignore your `.env`.
+
 ## Good to know
 
 - Keep the original recordings where they are: the timeline is cut from them, not from the preview.
