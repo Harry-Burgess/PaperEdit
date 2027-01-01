@@ -9,6 +9,10 @@ Cut a long video on paper, in your browser, before you open your editor. Then se
 3. **Send it to your editor.** It becomes a new timeline in DaVinci Resolve, or a file that Premiere Pro and Resolve can
    import. It's cut from your original recordings, with labelled placeholders where things are still to be made.
 
+![The paper edit page: clips to trim on the left, the player and coverage on the right](docs/page.png)
+
+*The game, footage and artwork in these screenshots were made up for this README.*
+
 It runs on your own computer. Nothing is uploaded unless you turn on the AI step, which sends the transcript (not the
 video) to the AI you choose.
 
